@@ -115,56 +115,91 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
-  padding: 8px 13px 4px 13px;
+  padding: 8px 13px 6px 13px;
 }
 
-.date-jump {
-  display: flex;
+.date-pill {
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.date-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-@media (max-width: 460px) {
-  .date-label {
-    display: none;
-  }
-}
-
-.date-input {
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-strong);
+  gap: 5px;
+  height: 36px;
+  padding: 0 9px;
+  border-radius: 8px;
   background-color: var(--bg-control);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  padding: 5px 8px;
-  min-height: 36px;
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.date-input:focus-visible {
+.date-pill:hover {
+  background-color: var(--bg-control-hover);
+}
+
+.date-pill:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
+.date-pill-icon {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.date-pill-text {
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.date-year-century {
+  display: inline;
+}
+
+@media (max-width: 440px) {
+  .date-year-century {
+    display: none;
+  }
+}
+
+.date-input-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: 0;
+  margin: 0;
+}
+
+.date-input-overlay::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
 .view-switcher {
   display: inline-flex;
+  align-items: center;
+  height: 36px;
   background-color: var(--bg-control);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 2px;
   gap: 2px;
+  flex-shrink: 0;
 }
 
 .view-btn {
@@ -172,12 +207,12 @@ body {
   background: transparent;
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
-  padding: 5px 10px;
-  border-radius: 4px;
+  padding: 0 10px;
+  height: 30px;
+  border-radius: 6px;
   cursor: pointer;
-  min-height: 30px;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
@@ -196,24 +231,29 @@ body {
 }
 
 .toolbar-actions {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  height: 36px;
+  background-color: var(--bg-control);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
   flex-shrink: 0;
 }
 
 .icon-btn {
-  width: 36px;
-  height: 36px;
+  width: 31px;
+  height: 30px;
   border-radius: 6px;
-  border: 1px solid var(--border-subtle);
-  background-color: var(--bg-control);
+  border: 0;
+  background-color: transparent;
   color: var(--text-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease,
+  transition: background-color 0.15s ease, color 0.15s ease,
     transform 0.1s ease;
 }
 
@@ -222,16 +262,16 @@ body {
 }
 
 .icon-btn:active {
-  transform: scale(0.95);
+  transform: scale(0.94);
 }
 
 .icon-btn:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 
 .icon-btn[aria-expanded='true'] {
-  border-color: var(--accent);
+  background-color: var(--bg-highlight);
   color: var(--accent);
 }
 
@@ -385,6 +425,14 @@ body {
 
 .content .grid-container:hover .date-cell {
   filter: brightness(1.08);
+}
+
+.date-cell {
+  gap: 1px;
+}
+
+.date-value {
+  line-height: 1.15;
 }
 
 .dayweek {

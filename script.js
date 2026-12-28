@@ -45,6 +45,7 @@ const topChromeEl = document.getElementById('topChrome');
 const contentEl = document.getElementById('escalaContent');
 const headerEl = document.getElementById('gruposHeader');
 const inputDataEl = document.getElementById('inputData');
+const dateDisplayEl = document.getElementById('dateDisplay');
 const btnHoje = document.getElementById('btnHoje');
 const btnTema = document.getElementById('btnTema');
 const btnToggleStatus = document.getElementById('btnToggleStatus');
@@ -259,7 +260,7 @@ function criarHtmlLinha(data) {
     ehHoje ? ' id="hoje"' : ''
   }>
     <div class="${classeCelula} date-cell">
-      <div>${dataFormatada}</div>
+      <div class="date-value">${dataFormatada}</div>
       <div class="dayweek">${diaSemana}</div>
       ${htmlFeriado}
       ${htmlAnotacao}
@@ -319,13 +320,20 @@ function observarElementoHoje() {
     return;
   }
 
+  const alturaTopo = topChromeEl
+    ? Math.ceil(topChromeEl.getBoundingClientRect().height)
+    : 0;
+
   observerHoje = new IntersectionObserver(
     (entries) => {
       if (modoVisualizacao === 'lista') {
         btnHoje.hidden = entries[0].isIntersecting;
       }
     },
-    { threshold: 0.1 }
+    {
+      threshold: 0.1,
+      rootMargin: `-${alturaTopo}px 0px 0px 0px`,
+    }
   );
 
   observerHoje.observe(elHoje);
@@ -334,15 +342,34 @@ function observarElementoHoje() {
 function rolarParaElemento(elemento, behavior = 'smooth') {
   if (!elemento) return;
 
-  const alturaTopo = topChromeEl ? topChromeEl.offsetHeight : 0;
-  const alturaVisivel = window.innerHeight - alturaTopo;
-  const destino = Math.max(
-    0,
-    elemento.offsetTop -
-      alturaTopo -
-      Math.max(0, alturaVisivel / 2 - elemento.offsetHeight / 2)
-  );
+  const alturaTopo = topChromeEl
+    ? topChromeEl.getBoundingClientRect().height
+    : 0;
+  const alturaViewport = window.visualViewport
+    ? window.visualViewport.height
+    : window.innerHeight;
+  const alturaVisivel = Math.max(0, alturaViewport - alturaTopo);
+  const rect = elemento.getBoundingClientRect();
+  const topoAbsoluto = rect.top + window.scrollY;
+  const centroAlvo = topoAbsoluto + rect.height / 2;
+  const centroVisivel = alturaTopo + alturaVisivel / 2;
+  const destino = Math.max(0, Math.round(centroAlvo - centroVisivel));
+
   window.scrollTo({ top: destino, left: 0, behavior });
+}
+
+function atualizarExibicaoDataInput(data) {
+  const iso = formatarDataISO(data);
+  inputDataEl.value = iso;
+  if (!dateDisplayEl) return;
+
+  const dia = String(data.getDate()).padStart(2, '0');
+  const mes = String(data.getMonth() + 1).padStart(2, '0');
+  const ano = String(data.getFullYear());
+  dateDisplayEl.innerHTML = `${dia}/${mes}/<span class="date-year-century">${ano.slice(
+    0,
+    2
+  )}</span>${ano.slice(2)}`;
 }
 
 function scrollingDiaAtual(behavior = 'smooth') {
@@ -358,7 +385,7 @@ function scrollingDiaAtual(behavior = 'smooth') {
   if (!elHoje) {
     dataAlvoIso = null;
     inicializarAno(hoje.getFullYear(), hoje);
-    inputDataEl.value = formatarDataISO(hoje);
+    atualizarExibicaoDataInput(hoje);
     requestAnimationFrame(() =>
       rolarParaElemento(document.getElementById('hoje'), behavior)
     );
@@ -413,6 +440,7 @@ function irParaData(iso) {
   const data = parseDataISO(iso);
   if (!data) return;
 
+  atualizarExibicaoDataInput(data);
   dataAlvoIso = iso;
 
   if (modoVisualizacao === 'calendario') {
@@ -544,7 +572,7 @@ function aplicarModoVisualizacao(modo, persistir = false) {
       ? contentEl.querySelector(`[data-date-iso="${dataAlvoIso}"]`)
       : document.getElementById('hoje');
     if (alvo) {
-      requestAnimationFrame(() => rolarParaElemento(alvo, 'auto'));
+      requestAnimationFrame(() => rolarParaElemento(alvo, 'instant'));
     }
   }
 }
@@ -766,6 +794,16 @@ modalDiaEl.addEventListener('click', (event) => {
   }
 });
 
+inputDataEl.addEventListener('click', () => {
+  if (typeof inputDataEl.showPicker === 'function') {
+    try {
+      inputDataEl.showPicker();
+    } catch {
+      // Alguns navegadores móveis já abrem o seletor nativamente no clique
+    }
+  }
+});
+
 inputDataEl.addEventListener('change', (event) => {
   if (event.target.value) {
     irParaData(event.target.value);
@@ -774,7 +812,7 @@ inputDataEl.addEventListener('change', (event) => {
 
 btnHoje.addEventListener('click', () => {
   destacarDataAlvo(null);
-  inputDataEl.value = formatarDataISO(hoje);
+  atualizarExibicaoDataInput(hoje);
   scrollingDiaAtual('smooth');
 });
 
@@ -784,8 +822,14 @@ btnTema.addEventListener('click', () => {
 });
 
 btnToggleStatus.addEventListener('click', () => {
+  const hojeVisivelAntes = modoVisualizacao === 'lista' && btnHoje.hidden;
   const visivel = statusCardEl.hidden;
   aplicarVisibilidadeStatus(visivel, true);
+  observarElementoHoje();
+
+  if (hojeVisivelAntes && !dataAlvoIso) {
+    requestAnimationFrame(() => scrollingDiaAtual('smooth'));
+  }
 });
 
 btnNovidades.addEventListener('click', abrirModalNovidades);
@@ -831,7 +875,7 @@ document.addEventListener('visibilitychange', () => {
   if (!mesmoDia(hoje, agora)) {
     hoje = agora;
     dataAlvoIso = null;
-    inputDataEl.value = formatarDataISO(hoje);
+    atualizarExibicaoDataInput(hoje);
     inicializarAno(hoje.getFullYear(), hoje);
     if (modoVisualizacao === 'calendario') {
       anoCalendario = hoje.getFullYear();
@@ -845,10 +889,14 @@ document.addEventListener('visibilitychange', () => {
 
 // Inicialização da aplicação
 function iniciar() {
+  if ('scrollRestoration' in history) {
+    history.scrollRestoration = 'manual';
+  }
+
   hoje = new Date();
   anoCalendario = hoje.getFullYear();
   mesCalendario = hoje.getMonth();
-  inputDataEl.value = formatarDataISO(hoje);
+  atualizarExibicaoDataInput(hoje);
 
   inicializarTema();
 
@@ -862,7 +910,30 @@ function iniciar() {
   if (viewSalva === 'calendario') {
     aplicarModoVisualizacao('calendario', false);
   } else {
-    requestAnimationFrame(() => scrollingDiaAtual('auto'));
+    let usuarioRolou = false;
+    const marcarScrollManual = () => {
+      usuarioRolou = true;
+    };
+    window.addEventListener('touchstart', marcarScrollManual, {
+      once: true,
+      passive: true,
+    });
+    window.addEventListener('wheel', marcarScrollManual, {
+      once: true,
+      passive: true,
+    });
+
+    requestAnimationFrame(() => {
+      scrollingDiaAtual('instant');
+      // Recalcula após o carregamento da fonte externa para manter o dia exatamente centralizado
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          if (!usuarioRolou && modoVisualizacao === 'lista' && !dataAlvoIso) {
+            scrollingDiaAtual('instant');
+          }
+        });
+      }
+    });
   }
 
   // Mantém o card de plantão atual sincronizado na troca das 07h / 19h
