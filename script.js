@@ -1,465 +1,897 @@
-//Definindo os elementos do DOM que serão manipulados.
-const container = document.querySelector('main');
-const labelGrupos = document.getElementById('labelGrupos');
-const labelGrupoA = document.getElementById('labelGrupoA');
-const labelGrupoB = document.getElementById('labelGrupoB');
-const labelGrupoC = document.getElementById('labelGrupoC');
-const labelGrupoD = document.getElementById('labelGrupoD');
-const labelGrupoE = document.getElementById('labelGrupoE');
+import {
+  GRUPOS,
+  DIAS_SEMANA,
+  MESES_PT,
+  calcularTurnosDoDia,
+  formatarDataBR,
+  formatarDataISO,
+  parseDataISO,
+  mesmoDia,
+  ehFimDeSemana,
+  diasNoAno,
+  adicionarDias,
+  obterPlantaoAgora,
+  obterStatusGrupo,
+  gerarGradeMensal,
+  resumirMesGrupo,
+} from './escala.js';
+import { obterFeriado } from './feriados.js';
+import {
+  carregarAnotacoes,
+  persistirAnotacoes,
+  definirAnotacao,
+  removerAnotacao,
+  rotuloAnotacao,
+  escaparHtml,
+} from './anotacoes.js';
+import {
+  APP_VERSION,
+  NOVIDADES_VERSAO,
+  lerVersaoVista,
+  deveExibirNovidades,
+  marcarNovidadesComoVistas,
+} from './novidades.js';
 
-let statusQtdeDias = 0;
-let dataStop;
-let quantidadeDeDias = 364; //89
-let grupoStorageSelecionado;
+const STORAGE_GRUPO_KEY = 'grupoStorageSelecionado';
+const STORAGE_TEMA_KEY = 'temaPreferido';
+const STORAGE_STATUS_KEY = 'statusCardVisivel';
+const STORAGE_VIEW_KEY = 'modoVisualizacao';
 
-const grupo = {
-  a: {
-    inicio: 0,
-    grupo: 'A',
-  },
-  b: {
-    inicio: 4,
-    grupo: 'B',
-  },
-  c: {
-    inicio: 2,
-    grupo: 'C',
-  },
-  d: {
-    inicio: 8,
-    grupo: 'D',
-  },
-  e: {
-    inicio: 6,
-    grupo: 'E',
-  },
-  reiniciar(x) {
-    x.inicio < 9 ? (x.inicio += 1) : (x.inicio = 0);
-  },
-};
+const DIAS_POR_CARREGAMENTO = 180;
+const MARGEM_FIM_DE_ANO = 60;
 
-//Ano 2026 a partir do dia 01/01/2026
-const grupo12 = {
-  a: {
-    inicio: 6,
-    grupo: 'A',
-  },
-  b: {
-    inicio: 0,
-    grupo: 'B',
-  },
-  c: {
-    inicio: 8,
-    grupo: 'C',
-  },
-  d: {
-    inicio: 4,
-    grupo: 'D',
-  },
-  e: {
-    inicio: 2,
-    grupo: 'E',
-  },
-  reiniciar(x) {
-    x.inicio < 9 ? (x.inicio += 1) : (x.inicio = 0);
-  },
-};
-
-// //Ano 2025 a partir do dia 01/01/2026
-// const grupo12 = {
-//   a: {
-//     inicio: 5,
-//     grupo: 'A',
-//   },
-//   b: {
-//     inicio: 9,
-//     grupo: 'B',
-//   },
-//   c: {
-//     inicio: 7,
-//     grupo: 'C',
-//   },
-//   d: {
-//     inicio: 3,
-//     grupo: 'D',
-//   },
-//   e: {
-//     inicio: 1,
-//     grupo: 'E',
-//   },
-//   reiniciar(x) {
-//     x.inicio < 9 ? (x.inicio += 1) : (x.inicio = 0);
-//   },
-// };
-
-// const grupo12 = {
-//   a: {
-//     inicio: 8,
-//     grupo: 'A',
-//   },
-//   b: {
-//     inicio: 2,
-//     grupo: 'B',
-//   },
-//   c: {
-//     inicio: 0,
-//     grupo: 'C',
-//   },
-//   d: {
-//     inicio: 6,
-//     grupo: 'D',
-//   },
-//   e: {
-//     inicio: 4,
-//     grupo: 'E',
-//   },
-//   reiniciar(x) {
-//     x.inicio < 9 ? (x.inicio += 1) : (x.inicio = 0);
-//   },
-// };
-
-//Função que realiza procedimentos para criação e exibição da escala.
-
-const hoje = new Date();
-
-const exibirEscala = function (
-  qtdeDias,
-  dataStatus = '01/01/2026',
-  grupoSelecionado = localStorage.getItem('grupoStorageSelecionado')
-) {
-  const dataInicial = new Date(dataStatus);
-  const escala = ['7', '7', '15', '15', '23', '23', 'F', 'F', 'F', 'F'];
-  const escala12 = ['7', '7', '19', '19', 'F', 'F', 'F', 'F', 'F', 'F'];
-  const diaSemana = [
-    'domingo',
-    'segunda',
-    'terça',
-    'quarta',
-    'quinta',
-    'sexta',
-    'sábado',
-  ];
-
-  const dt = new Date(dataInicial);
-  // const hoje = new Date();
-  // console.log('hoje: ', hoje);
-  const dataTransicao = new Date('05/19/2023');
-
-  let html = '';
-
-  while (statusQtdeDias <= qtdeDias) {
-    let evento = new Date(dt);
-    // console.log(dataTransicao);
-
-    const fimDeSemana =
-      evento.getDay() === 0 || evento.getDay() === 6
-        ? 'grid-item-weekend'
-        : 'grid-item';
-
-    if (dataTransicao <= evento) {
-      html = `
-      <div>${
-        evento.toLocaleDateString('pt-BR') === '19/05/2023' ? '<hr>' : ''
-      }</div>
-      <div class="grid-container">
-        <div class="${fimDeSemana}" id="${
-        hoje.toLocaleDateString('pt-BR') === evento.toLocaleDateString('pt-BR')
-          ? 'hoje'
-          : ''
-      }">${evento.toLocaleDateString('pt-BR')}<div class='dayweek'>${
-        diaSemana[evento.getDay()]
-      }</div></div>
-        <div data-dia="${evento.toLocaleDateString('pt-BR')}" data-grupo="${
-        grupo.a.grupo
-      }" class="${fimDeSemana}${
-        grupo.a.grupo === grupoSelecionado ||
-        hoje.toLocaleDateString('pt-BR') === evento.toLocaleDateString('pt-BR')
-          ? ' grid-grupo'
-          : ''
-      } ${escala12[grupo12.a.inicio] === 'F' ? 'folga' : ''}">${
-        escala12[grupo12.a.inicio]
-      }</div>
-        <div data-dia="${evento.toLocaleDateString('pt-BR')}" data-grupo="${
-        grupo.b.grupo
-      }" class="${fimDeSemana}${
-        grupo.b.grupo === grupoSelecionado ||
-        hoje.toLocaleDateString('pt-BR') === evento.toLocaleDateString('pt-BR')
-          ? ' grid-grupo'
-          : ''
-      }  ${escala12[grupo12.b.inicio] === 'F' ? 'folga' : ''}">${
-        escala12[grupo12.b.inicio]
-      }</div>
-        <div data-dia="${evento.toLocaleDateString('pt-BR')}" data-grupo="${
-        grupo.c.grupo
-      }" class="${fimDeSemana}${
-        grupo.c.grupo === grupoSelecionado ||
-        hoje.toLocaleDateString('pt-BR') === evento.toLocaleDateString('pt-BR')
-          ? ' grid-grupo'
-          : ''
-      }  ${escala12[grupo12.c.inicio] === 'F' ? 'folga' : ''}">${
-        escala12[grupo12.c.inicio]
-      }</div>
-        <div data-dia="${evento.toLocaleDateString('pt-BR')}" data-grupo="${
-        grupo.d.grupo
-      }" class="${fimDeSemana}${
-        grupo.d.grupo === grupoSelecionado ||
-        hoje.toLocaleDateString('pt-BR') === evento.toLocaleDateString('pt-BR')
-          ? ' grid-grupo'
-          : ''
-      }  ${escala12[grupo12.d.inicio] === 'F' ? 'folga' : ''}">${
-        escala12[grupo12.d.inicio]
-      }</div>
-        <div data-dia="${evento.toLocaleDateString('pt-BR')}" data-grupo="${
-        grupo.e.grupo
-      }" class="${fimDeSemana}${
-        grupo.e.grupo === grupoSelecionado ||
-        hoje.toLocaleDateString('pt-BR') === evento.toLocaleDateString('pt-BR')
-          ? ' grid-grupo'
-          : ''
-      }  ${escala12[grupo12.e.inicio] === 'F' ? 'folga' : ''}">${
-        escala12[grupo12.e.inicio]
-      }</div>
-      </div>
-      `;
-
-      //Reinicializando contador dos grupos.
-      grupo12.reiniciar(grupo12.a);
-      grupo12.reiniciar(grupo12.b);
-      grupo12.reiniciar(grupo12.c);
-      grupo12.reiniciar(grupo12.d);
-      grupo12.reiniciar(grupo12.e);
-    } else {
-      html = `
-      <div class="grid-container">
-        <div class="${fimDeSemana}" id="${
-        hoje.toLocaleDateString('pt-BR') === evento.toLocaleDateString('pt-BR')
-          ? 'hoje'
-          : ''
-      }">${evento.toLocaleDateString('pt-BR')}<div class='dayweek'>${
-        diaSemana[evento.getDay()]
-      }</div></div>
-        <div data-dia="${evento.toLocaleDateString('pt-BR')}" data-grupo="${
-        grupo.a.grupo
-      }" class="${fimDeSemana}${
-        grupo.a.grupo === grupoSelecionado ? ' grid-grupo' : ''
-      }  ${escala[grupo.a.inicio] === 'F' ? 'folga' : ''}">${
-        escala[grupo.a.inicio]
-      }</div>
-        <div data-dia="${evento.toLocaleDateString('pt-BR')}" data-grupo="${
-        grupo.b.grupo
-      }" class="${fimDeSemana}${
-        grupo.b.grupo === grupoSelecionado ? ' grid-grupo' : ''
-      }  ${escala[grupo.b.inicio] === 'F' ? 'folga' : ''}">${
-        escala[grupo.b.inicio]
-      }</div>
-        <div data-dia="${evento.toLocaleDateString('pt-BR')}" data-grupo="${
-        grupo.c.grupo
-      }" class="${fimDeSemana}${
-        grupo.c.grupo === grupoSelecionado ? ' grid-grupo' : ''
-      }  ${escala[grupo.c.inicio] === 'F' ? 'folga' : ''}">${
-        escala[grupo.c.inicio]
-      }</div>
-        <div data-dia="${evento.toLocaleDateString('pt-BR')}" data-grupo="${
-        grupo.d.grupo
-      }" class="${fimDeSemana}${
-        grupo.d.grupo === grupoSelecionado ? ' grid-grupo' : ''
-      }  ${escala[grupo.d.inicio] === 'F' ? 'folga' : ''}">${
-        escala[grupo.d.inicio]
-      }</div>
-        <div data-dia="${evento.toLocaleDateString('pt-BR')}" data-grupo="${
-        grupo.e.grupo
-      }" class="${fimDeSemana}${
-        grupo.e.grupo === grupoSelecionado ? ' grid-grupo' : ''
-      }  ${escala[grupo.e.inicio] === 'F' ? 'folga' : ''}">${
-        escala[grupo.e.inicio]
-      }</div>
-      </div>
-      `;
-
-      //Reinicializando contador dos grupos.
-      grupo.reiniciar(grupo.a);
-      grupo.reiniciar(grupo.b);
-      grupo.reiniciar(grupo.c);
-      grupo.reiniciar(grupo.d);
-      grupo.reiniciar(grupo.e);
-    }
-
-    //Adiciona as datas da escala antes do fim do elemento main.
-    container.insertAdjacentHTML('beforeend', html);
-    dt.setDate(dt.getDate() + 1);
-    statusQtdeDias += 1;
-  }
-
-  //Definindo a data que completa um ciclo de atualização da função exibirEscala().
-  dataStop = dt;
-  statusQtdeDias = 0;
-};
-
-//Altera temporariamente a visualização do grupos entre letra/número. Nos eventos touchstart/end e mousedown/up.
-// labelGrupos.addEventListener('touchstart', () => {
-//   labelGrupoA.innerText = '5';
-//   labelGrupoB.innerText = '4';
-//   labelGrupoC.innerText = '1';
-//   labelGrupoD.innerText = '3';
-//   labelGrupoE.innerText = '2';
-// });
-// labelGrupos.addEventListener('touchend', () => {
-//   labelGrupoA.innerText = 'A';
-//   labelGrupoB.innerText = 'B';
-//   labelGrupoC.innerText = 'C';
-//   labelGrupoD.innerText = 'D';
-//   labelGrupoE.innerText = 'E';
-// });
-
-// labelGrupos.addEventListener('mousedown', () => {
-//   labelGrupoA.innerText = '5';
-//   labelGrupoB.innerText = '4';
-//   labelGrupoC.innerText = '1';
-//   labelGrupoD.innerText = '3';
-//   labelGrupoE.innerText = '2';
-// });
-// labelGrupos.addEventListener('mouseup', () => {
-//   labelGrupoA.innerText = 'A';
-//   labelGrupoB.innerText = 'B';
-//   labelGrupoC.innerText = 'C';
-//   labelGrupoD.innerText = 'D';
-//   labelGrupoE.innerText = 'E';
-// });
-
-//Seleciona a coluna destacando o grupo selecionado
-labelGrupoA.addEventListener('click', () => {
-  if (localStorage.getItem('grupoStorageSelecionado') === 'A') {
-    localStorage.setItem('grupoStorageSelecionado', null);
-    exibirEscala(quantidadeDeDias, '01/01/2026', null);
-  } else {
-    localStorage.setItem('grupoStorageSelecionado', 'A');
-    exibirEscala(quantidadeDeDias, '01/01/2026', 'A');
-  }
-  location.reload(true);
-  // scrollingDiaAtual();
-});
-
-labelGrupoB.addEventListener('click', () => {
-  if (localStorage.getItem('grupoStorageSelecionado') === 'B') {
-    localStorage.setItem('grupoStorageSelecionado', null);
-    exibirEscala(quantidadeDeDias, '01/01/2026', null);
-  } else {
-    localStorage.setItem('grupoStorageSelecionado', 'B');
-    exibirEscala(quantidadeDeDias, '01/01/2026', 'B');
-  }
-  location.reload(true);
-  // scrollingDiaAtual();
-});
-
-labelGrupoC.addEventListener('click', () => {
-  if (localStorage.getItem('grupoStorageSelecionado') === 'C') {
-    localStorage.setItem('grupoStorageSelecionado', null);
-    exibirEscala(quantidadeDeDias, '01/01/2026', null);
-  } else {
-    localStorage.setItem('grupoStorageSelecionado', 'C');
-    exibirEscala(quantidadeDeDias, '01/01/2026', 'C');
-  }
-  location.reload(true);
-  // scrollingDiaAtual();
-});
-
-labelGrupoD.addEventListener('click', () => {
-  if (localStorage.getItem('grupoStorageSelecionado') === 'D') {
-    localStorage.setItem('grupoStorageSelecionado', null);
-    exibirEscala(quantidadeDeDias, '01/01/2026', null);
-  } else {
-    localStorage.setItem('grupoStorageSelecionado', 'D');
-    exibirEscala(quantidadeDeDias, '01/01/2026', 'D');
-  }
-  location.reload(true);
-  // scrollingDiaAtual();
-});
-
-labelGrupoE.addEventListener('click', () => {
-  if (localStorage.getItem('grupoStorageSelecionado') === 'E') {
-    localStorage.setItem('grupoStorageSelecionado', null);
-    exibirEscala(quantidadeDeDias, '01/01/2026', null);
-  } else {
-    localStorage.setItem('grupoStorageSelecionado', 'E');
-    exibirEscala(quantidadeDeDias, '01/01/2026', 'E');
-  }
-  location.reload(true);
-  // scrollingDiaAtual();
-});
-
-//Executa a função exibirEscala após o término do carregamento do documento.
-document.addEventListener(
-  'DOMContentLoaded',
-  exibirEscala(quantidadeDeDias, '01/01/2026')
+const mainEl = document.querySelector('main');
+const topChromeEl = document.getElementById('topChrome');
+const contentEl = document.getElementById('escalaContent');
+const headerEl = document.getElementById('gruposHeader');
+const inputDataEl = document.getElementById('inputData');
+const btnHoje = document.getElementById('btnHoje');
+const btnTema = document.getElementById('btnTema');
+const btnToggleStatus = document.getElementById('btnToggleStatus');
+const btnViewLista = document.getElementById('btnViewLista');
+const btnViewCalendario = document.getElementById('btnViewCalendario');
+const statusCardEl = document.getElementById('statusCard');
+const statusPlantaoAgoraEl = document.getElementById('statusPlantaoAgora');
+const statusGrupoSelecionadoEl = document.getElementById(
+  'statusGrupoSelecionado'
 );
+const metaThemeColorEl = document.getElementById('metaThemeColor');
 
-//Verificando se estamos no fim do documento para poder exibir mais datas.
-window.addEventListener('scroll', () => {
-  if (
-    window.scrollY + window.innerHeight >=
-    window.document.documentElement.scrollHeight - 100
-  ) {
-    exibirEscala(quantidadeDeDias, dataStop);
+// Elementos do calendário mensal
+const calendarioSectionEl = document.getElementById('calendarioSection');
+const btnMesAnterior = document.getElementById('btnMesAnterior');
+const btnMesProximo = document.getElementById('btnMesProximo');
+const calTituloEl = document.getElementById('calTitulo');
+const calResumoEl = document.getElementById('calResumo');
+const calGridEl = document.getElementById('calGrid');
+
+// Elementos do modal de anotação
+const modalDiaEl = document.getElementById('modalDia');
+const modalTituloEl = document.getElementById('modalTitulo');
+const modalFeriadoEl = document.getElementById('modalFeriado');
+const modalTurnosEl = document.getElementById('modalTurnos');
+const formAnotacaoEl = document.getElementById('formAnotacao');
+const inputTextoAnotacaoEl = document.getElementById('inputTextoAnotacao');
+const contadorCharsEl = document.getElementById('contadorChars');
+const btnRemoverAnotacao = document.getElementById('btnRemoverAnotacao');
+const btnFecharModal = document.getElementById('btnFecharModal');
+const btnCancelarModal = document.getElementById('btnCancelarModal');
+
+// Elementos do modal de novidades
+const btnNovidades = document.getElementById('btnNovidades');
+const modalNovidadesEl = document.getElementById('modalNovidades');
+const novidadesVersaoBadgeEl = document.getElementById('novidadesVersaoBadge');
+const novidadesTituloEl = document.getElementById('novidadesTitulo');
+const novidadesSubtituloEl = document.getElementById('novidadesSubtitulo');
+const novidadesListaEl = document.getElementById('novidadesLista');
+const btnFecharNovidades = document.getElementById('btnFecharNovidades');
+const btnEntendiNovidades = document.getElementById('btnEntendiNovidades');
+
+let hoje = new Date();
+let proximaData = null;
+let carregandoMais = false;
+let observerHoje = null;
+let dataAlvoIso = null;
+let modoVisualizacao = 'lista';
+let anoCalendario = hoje.getFullYear();
+let mesCalendario = hoje.getMonth();
+let anotacoes = carregarAnotacoes();
+let dataModalIso = null;
+
+function lerStorage(chave) {
+  try {
+    return localStorage.getItem(chave);
+  } catch {
+    return null;
   }
-});
+}
 
-//Scrolling para o dia atual.
-const scrollingDiaAtual = function () {
-  window.scroll({
-    top:
-      document.querySelector('#hoje').offsetTop - window.innerHeight / 2 + 60,
-    left: 0,
-    behavior: 'smooth',
-  });
-};
-
-//Scrolling para o dia atual após carregamento do documento.
-window.addEventListener('load', scrollingDiaAtual);
-
-//Scrolling para o dia atual após documento voltar a ficar visível.
-document.addEventListener('visibilitychange', () => {
-  // console.log(hoje === new Date());
-  if (document.visibilityState === 'visible') {
-    const diaAtualCheck = new Date();
-    if (
-      hoje.toLocaleDateString('pt-BR') !==
-      diaAtualCheck.toLocaleDateString('pt-BR')
-    ) {
-      location.reload(true);
+function salvarStorage(chave, valor) {
+  try {
+    if (valor === null || valor === undefined) {
+      localStorage.removeItem(chave);
     } else {
-      scrollingDiaAtual();
+      localStorage.setItem(chave, valor);
     }
+  } catch {
+    // Fallback silencioso caso storage esteja bloqueado
   }
-});
+}
 
-//Registrando o serviveWorker.js
+function lerGrupoSelecionado() {
+  const salvo = lerStorage(STORAGE_GRUPO_KEY);
+  if (GRUPOS.includes(salvo)) {
+    return salvo;
+  }
+  if (salvo !== null) {
+    salvarStorage(STORAGE_GRUPO_KEY, null);
+  }
+  return null;
+}
 
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function () {
-    navigator.serviceWorker
-      .register('/serviceWorker.js')
-      .then((res) => console.log('service worker registered'))
-      .catch((err) => console.log('service worker not registered', err));
+function aplicarGrupoSelecionado(grupo) {
+  if (grupo) {
+    mainEl.dataset.selectedGroup = grupo;
+  } else {
+    delete mainEl.dataset.selectedGroup;
+  }
+
+  const botoes = headerEl.querySelectorAll('[data-select-group]');
+  for (const botao of botoes) {
+    const ativo = botao.dataset.selectGroup === grupo;
+    botao.setAttribute('aria-pressed', String(ativo));
+  }
+
+  atualizarStatusCard();
+
+  if (modoVisualizacao === 'calendario') {
+    renderizarCalendario();
+  }
+}
+
+function aplicarTema(tema, persistir = false) {
+  const temaValido = tema === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = temaValido;
+
+  if (metaThemeColorEl) {
+    metaThemeColorEl.setAttribute(
+      'content',
+      temaValido === 'light' ? '#f2f5f8' : '#282828'
+    );
+  }
+
+  btnTema.setAttribute(
+    'aria-label',
+    temaValido === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'
+  );
+  btnTema.setAttribute(
+    'title',
+    temaValido === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'
+  );
+
+  if (persistir) {
+    salvarStorage(STORAGE_TEMA_KEY, temaValido);
+  }
+}
+
+function inicializarTema() {
+  const salvo = lerStorage(STORAGE_TEMA_KEY);
+  const mediaLight = window.matchMedia('(prefers-color-scheme: light)');
+
+  if (salvo === 'light' || salvo === 'dark') {
+    aplicarTema(salvo, false);
+  } else {
+    aplicarTema(mediaLight.matches ? 'light' : 'dark', false);
+  }
+
+  mediaLight.addEventListener('change', (event) => {
+    const preferenciaSalva = lerStorage(STORAGE_TEMA_KEY);
+    if (!preferenciaSalva) {
+      aplicarTema(event.matches ? 'light' : 'dark', false);
+    }
   });
 }
 
-/* //Atualiza a página quando há nova versão do serviceWorker.js
-let refreshing = false;
-navigator.serviceWorker.addEventListener('controllerchange', () => {
-  if (!refreshing) {
-    window.location.reload();
-    refreshing = true;
+function aplicarVisibilidadeStatus(visivel, persistir = false) {
+  statusCardEl.hidden = !visivel;
+  btnToggleStatus.setAttribute('aria-expanded', String(visivel));
+  if (persistir) {
+    salvarStorage(STORAGE_STATUS_KEY, visivel ? '1' : '0');
   }
-}); */
+}
 
-/*
+function atualizarStatusCard() {
+  const agora = new Date();
+  const plantao = obterPlantaoAgora(agora);
+  const grupoSelecionado = lerGrupoSelecionado();
 
-Atualização anual:
+  statusPlantaoAgoraEl.innerHTML = `<span class="live-dot" aria-hidden="true"></span><span>Agora (${plantao.faixaAtual}): <strong>Grupo ${plantao.grupoAtual}</strong> · Próximo (${plantao.proximoHorario}): <strong>Grupo ${plantao.proximoGrupo}</strong></span>`;
 
-1 - Realizar a substituição das datas para o primeiro dia do ano novo, 01/01/20XX;
-2 - Executar o 'live-server' para conferir com o app na versão antiga;
-3 - Atualizar o serviceWorker.js (staticDevEscala = 'dev-escala-site-v0.0.XX');
-4 - Salvar os arquivos e enviar para o Github;
-5 - Pronto! A atualização será realizada automaticamente no Netifly.
+  if (grupoSelecionado) {
+    const status = obterStatusGrupo(agora, grupoSelecionado);
+    statusGrupoSelecionadoEl.innerHTML = `<strong>Grupo ${grupoSelecionado}:</strong> ${status.resumo}`;
+  } else {
+    statusGrupoSelecionadoEl.textContent =
+      'Toque em um grupo (A–E) abaixo para acompanhar seu ciclo.';
+  }
+}
 
-*/
+function criarBadgeAnotacaoHtml(anotacao, classeBase) {
+  if (!anotacao) return '';
+  const rotulo = rotuloAnotacao(anotacao);
+  const titulo = anotacao.texto
+    ? `${rotulo}: ${escaparHtml(anotacao.texto)}`
+    : rotulo;
+  return `<div class="${classeBase} note-tipo-${anotacao.tipo}" title="${titulo}">${rotulo}</div>`;
+}
+
+function criarHtmlLinha(data) {
+  const dataFormatada = formatarDataBR(data);
+  const dataIso = formatarDataISO(data);
+  const diaSemana = DIAS_SEMANA[data.getDay()];
+  const classeCelula = ehFimDeSemana(data) ? 'grid-item-weekend' : 'grid-item';
+  const ehHoje = mesmoDia(data, hoje);
+  const ehAlvo = dataAlvoIso === dataIso;
+  const feriado = obterFeriado(data);
+  const anotacao = anotacoes[dataIso];
+  const turnos = calcularTurnosDoDia(data);
+
+  const celulasGrupos = GRUPOS.map((grupo) => {
+    const turno = turnos[grupo];
+    const classeFolga = turno === 'F' ? ' folga' : '';
+    return `<div data-dia="${dataFormatada}" data-grupo="${grupo}" class="${classeCelula} grid-cell${classeFolga}">${turno}</div>`;
+  }).join('');
+
+  const classesLinha = ['grid-container'];
+  if (ehHoje) classesLinha.push('is-today');
+  if (feriado) classesLinha.push('is-holiday');
+  if (ehAlvo) classesLinha.push('is-target');
+
+  const htmlFeriado = feriado
+    ? `<div class="holiday-label" title="${escaparHtml(feriado)}">${escaparHtml(
+        feriado
+      )}</div>`
+    : '';
+
+  const htmlAnotacao = criarBadgeAnotacaoHtml(anotacao, 'note-badge');
+
+  return `<div class="${classesLinha.join(' ')}" data-date-iso="${dataIso}"${
+    ehHoje ? ' id="hoje"' : ''
+  }>
+    <div class="${classeCelula} date-cell">
+      <div>${dataFormatada}</div>
+      <div class="dayweek">${diaSemana}</div>
+      ${htmlFeriado}
+      ${htmlAnotacao}
+    </div>
+    ${celulasGrupos}
+  </div>`;
+}
+
+function atualizarLinhaLista(dataIso) {
+  const linhaAtual = contentEl.querySelector(`[data-date-iso="${dataIso}"]`);
+  if (!linhaAtual) return;
+  const data = parseDataISO(dataIso);
+  if (!data) return;
+
+  const wrapper = document.createElement('div');
+  wrapper.innerHTML = criarHtmlLinha(data);
+  const novaLinha = wrapper.firstElementChild;
+  if (novaLinha) {
+    linhaAtual.replaceWith(novaLinha);
+    if (novaLinha.id === 'hoje') {
+      observarElementoHoje();
+    }
+  }
+}
+
+function renderizarPeriodo(dataInicio, quantidadeDias) {
+  const linhas = [];
+  for (let i = 0; i < quantidadeDias; i++) {
+    linhas.push(criarHtmlLinha(adicionarDias(dataInicio, i)));
+  }
+
+  contentEl.insertAdjacentHTML('beforeend', linhas.join(''));
+  proximaData = adicionarDias(dataInicio, quantidadeDias);
+}
+
+function observarElementoHoje() {
+  if (observerHoje) {
+    observerHoje.disconnect();
+  }
+
+  if (modoVisualizacao === 'calendario') {
+    const mesmoMesAtual =
+      anoCalendario === hoje.getFullYear() &&
+      mesCalendario === hoje.getMonth();
+    btnHoje.hidden = mesmoMesAtual;
+    return;
+  }
+
+  const elHoje = document.getElementById('hoje');
+  if (!elHoje) {
+    btnHoje.hidden = false;
+    return;
+  }
+
+  if (!('IntersectionObserver' in window)) {
+    btnHoje.hidden = false;
+    return;
+  }
+
+  observerHoje = new IntersectionObserver(
+    (entries) => {
+      if (modoVisualizacao === 'lista') {
+        btnHoje.hidden = entries[0].isIntersecting;
+      }
+    },
+    { threshold: 0.1 }
+  );
+
+  observerHoje.observe(elHoje);
+}
+
+function rolarParaElemento(elemento, behavior = 'smooth') {
+  if (!elemento) return;
+
+  const alturaTopo = topChromeEl ? topChromeEl.offsetHeight : 0;
+  const alturaVisivel = window.innerHeight - alturaTopo;
+  const destino = Math.max(
+    0,
+    elemento.offsetTop -
+      alturaTopo -
+      Math.max(0, alturaVisivel / 2 - elemento.offsetHeight / 2)
+  );
+  window.scrollTo({ top: destino, left: 0, behavior });
+}
+
+function scrollingDiaAtual(behavior = 'smooth') {
+  if (modoVisualizacao === 'calendario') {
+    anoCalendario = hoje.getFullYear();
+    mesCalendario = hoje.getMonth();
+    renderizarCalendario();
+    window.scrollTo({ top: 0, left: 0, behavior });
+    return;
+  }
+
+  const elHoje = document.getElementById('hoje');
+  if (!elHoje) {
+    dataAlvoIso = null;
+    inicializarAno(hoje.getFullYear(), hoje);
+    inputDataEl.value = formatarDataISO(hoje);
+    requestAnimationFrame(() =>
+      rolarParaElemento(document.getElementById('hoje'), behavior)
+    );
+    return;
+  }
+
+  rolarParaElemento(elHoje, behavior);
+}
+
+function inicializarAno(ano, dataReferencia = new Date(ano, 0, 1)) {
+  contentEl.innerHTML = '';
+
+  const inicioAno = new Date(ano, 0, 1);
+  const totalDiasAno = diasNoAno(ano);
+  const fimAno = new Date(ano, 11, 31);
+  const diasRestantes = Math.round(
+    (Date.UTC(fimAno.getFullYear(), fimAno.getMonth(), fimAno.getDate()) -
+      Date.UTC(
+        dataReferencia.getFullYear(),
+        dataReferencia.getMonth(),
+        dataReferencia.getDate()
+      )) /
+      86_400_000
+  );
+
+  const diasIniciais =
+    diasRestantes < MARGEM_FIM_DE_ANO
+      ? totalDiasAno + DIAS_POR_CARREGAMENTO
+      : totalDiasAno;
+
+  renderizarPeriodo(inicioAno, diasIniciais);
+  observarElementoHoje();
+}
+
+function destacarDataAlvo(iso) {
+  const anterior = contentEl.querySelector('.is-target');
+  if (anterior) {
+    anterior.classList.remove('is-target');
+  }
+
+  dataAlvoIso = iso;
+  if (!iso) return null;
+
+  const alvo = contentEl.querySelector(`[data-date-iso="${iso}"]`);
+  if (alvo) {
+    alvo.classList.add('is-target');
+  }
+  return alvo;
+}
+
+function irParaData(iso) {
+  const data = parseDataISO(iso);
+  if (!data) return;
+
+  dataAlvoIso = iso;
+
+  if (modoVisualizacao === 'calendario') {
+    anoCalendario = data.getFullYear();
+    mesCalendario = data.getMonth();
+    renderizarCalendario();
+    window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+    return;
+  }
+
+  let alvo = contentEl.querySelector(`[data-date-iso="${iso}"]`);
+  if (!alvo) {
+    inicializarAno(data.getFullYear(), data);
+    alvo = contentEl.querySelector(`[data-date-iso="${iso}"]`);
+  } else {
+    destacarDataAlvo(iso);
+  }
+
+  if (alvo) {
+    requestAnimationFrame(() => rolarParaElemento(alvo, 'smooth'));
+  }
+}
+
+// ===== VISÃO CALENDÁRIO MENSAL =====
+
+function renderizarCalendario() {
+  const grupo = lerGrupoSelecionado();
+  calTituloEl.textContent = `${MESES_PT[mesCalendario]} ${anoCalendario}`;
+
+  if (grupo) {
+    const resumo = resumirMesGrupo(anoCalendario, mesCalendario, grupo);
+    calResumoEl.innerHTML = `<strong>Grupo ${grupo}:</strong> ${resumo['7']}× 07h · ${resumo['19']}× 19h · ${resumo.F} folgas`;
+  } else {
+    calResumoEl.textContent =
+      'Selecione um grupo (A–E) acima para focar no seu mês.';
+  }
+
+  const celulas = gerarGradeMensal(anoCalendario, mesCalendario);
+  const htmlDias = celulas
+    .map(({ data, mesAtual }) => {
+      const iso = formatarDataISO(data);
+      const feriado = obterFeriado(data);
+      const anotacao = anotacoes[iso];
+      const ehHoje = mesmoDia(data, hoje);
+      const ehAlvo = dataAlvoIso === iso;
+      const turnos = calcularTurnosDoDia(data);
+
+      const classes = ['cal-day'];
+      if (!mesAtual) classes.push('is-outside');
+      if (ehFimDeSemana(data)) classes.push('is-weekend');
+      if (feriado) classes.push('is-holiday');
+      if (ehHoje) classes.push('is-today');
+      if (ehAlvo) classes.push('is-target');
+
+      let htmlTurno = '';
+      if (grupo) {
+        const turno = turnos[grupo];
+        const classeTurno =
+          turno === '7'
+            ? 'cal-shift-7'
+            : turno === '19'
+              ? 'cal-shift-19'
+              : 'cal-shift-f';
+        htmlTurno = `<span class="cal-shift-pill ${classeTurno}">${turno}</span>`;
+      } else {
+        const g7 = GRUPOS.find((g) => turnos[g] === '7') || '-';
+        const g19 = GRUPOS.find((g) => turnos[g] === '19') || '-';
+        htmlTurno = `<div class="cal-all-groups"><span class="cal-all-7">7:${g7}</span><span class="cal-all-19">19:${g19}</span></div>`;
+      }
+
+      const htmlDotFeriado = feriado
+        ? `<span class="cal-holiday-dot" title="${escaparHtml(feriado)}"></span>`
+        : '';
+
+      const htmlNota = criarBadgeAnotacaoHtml(anotacao, 'cal-note-chip');
+
+      const partesTitle = [formatarDataBR(data), DIAS_SEMANA[data.getDay()]];
+      if (feriado) partesTitle.push(feriado);
+      if (anotacao) {
+        partesTitle.push(
+          anotacao.texto
+            ? `${rotuloAnotacao(anotacao)}: ${anotacao.texto}`
+            : rotuloAnotacao(anotacao)
+        );
+      }
+
+      return `<button type="button" class="${classes.join(
+        ' '
+      )}" data-date-iso="${iso}" title="${escaparHtml(
+        partesTitle.join(' · ')
+      )}">
+        <span class="cal-day-top">
+          <span>${data.getDate()}</span>
+          ${htmlDotFeriado}
+        </span>
+        ${htmlTurno}
+        ${htmlNota}
+      </button>`;
+    })
+    .join('');
+
+  calGridEl.innerHTML = htmlDias;
+  observarElementoHoje();
+}
+
+function aplicarModoVisualizacao(modo, persistir = false) {
+  modoVisualizacao = modo === 'calendario' ? 'calendario' : 'lista';
+
+  const ehCal = modoVisualizacao === 'calendario';
+  contentEl.hidden = ehCal;
+  calendarioSectionEl.hidden = !ehCal;
+
+  btnViewLista.setAttribute('aria-pressed', String(!ehCal));
+  btnViewCalendario.setAttribute('aria-pressed', String(ehCal));
+
+  if (persistir) {
+    salvarStorage(STORAGE_VIEW_KEY, modoVisualizacao);
+  }
+
+  if (ehCal) {
+    const dataRef = dataAlvoIso ? parseDataISO(dataAlvoIso) || hoje : hoje;
+    anoCalendario = dataRef.getFullYear();
+    mesCalendario = dataRef.getMonth();
+    renderizarCalendario();
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  } else {
+    observarElementoHoje();
+    const alvo = dataAlvoIso
+      ? contentEl.querySelector(`[data-date-iso="${dataAlvoIso}"]`)
+      : document.getElementById('hoje');
+    if (alvo) {
+      requestAnimationFrame(() => rolarParaElemento(alvo, 'auto'));
+    }
+  }
+}
+
+// ===== MODAL DE ANOTAÇÕES DO DIA =====
+
+function atualizarContadorChars() {
+  contadorCharsEl.textContent = String(inputTextoAnotacaoEl.value.length);
+}
+
+function abrirModalDia(dataIso) {
+  const data = parseDataISO(dataIso);
+  if (!data) return;
+
+  dataModalIso = dataIso;
+  modalTituloEl.textContent = `${formatarDataBR(data)} · ${
+    DIAS_SEMANA[data.getDay()]
+  }`;
+
+  const feriado = obterFeriado(data);
+  if (feriado) {
+    modalFeriadoEl.textContent = feriado;
+    modalFeriadoEl.hidden = false;
+  } else {
+    modalFeriadoEl.textContent = '';
+    modalFeriadoEl.hidden = true;
+  }
+
+  const turnos = calcularTurnosDoDia(data);
+  const grupoSelecionado = lerGrupoSelecionado();
+  modalTurnosEl.innerHTML = GRUPOS.map((g) => {
+    const turno = turnos[g];
+    const textoTurno = turno === 'F' ? 'Folga' : `${turno}h`;
+    const classeSel = g === grupoSelecionado ? ' is-selected' : '';
+    const classeFolga = turno === 'F' ? ' folga' : '';
+    return `<div class="modal-turno-item${classeSel}"><strong>Grupo ${g}</strong><span class="${classeFolga}">${textoTurno}</span></div>`;
+  }).join('');
+
+  const existente = anotacoes[dataIso];
+  const tipoInicial = existente ? existente.tipo : 'nota';
+  const radioAlvo = formAnotacaoEl.querySelector(
+    `input[name="tipoAnotacao"][value="${tipoInicial}"]`
+  );
+  if (radioAlvo) {
+    radioAlvo.checked = true;
+  }
+
+  inputTextoAnotacaoEl.value = existente ? existente.texto : '';
+  atualizarContadorChars();
+  btnRemoverAnotacao.hidden = !existente;
+
+  if (typeof modalDiaEl.showModal === 'function') {
+    modalDiaEl.showModal();
+  } else {
+    modalDiaEl.setAttribute('open', '');
+  }
+}
+
+function fecharModalDia() {
+  if (typeof modalDiaEl.close === 'function') {
+    modalDiaEl.close();
+  } else {
+    modalDiaEl.removeAttribute('open');
+  }
+  dataModalIso = null;
+}
+
+function aplicarMudancaAnotacao(dataIso) {
+  persistirAnotacoes(anotacoes);
+  atualizarLinhaLista(dataIso);
+  if (modoVisualizacao === 'calendario') {
+    renderizarCalendario();
+  }
+}
+
+// ===== MODAL DE NOVIDADES DA VERSÃO =====
+
+const ICONES_NOVIDADES = {
+  calendario:
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>',
+  anotacao:
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>',
+  feriado:
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>',
+  status:
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>',
+  data:
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>',
+  tema:
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line></svg>',
+};
+
+function renderizarConteudoNovidades() {
+  novidadesVersaoBadgeEl.textContent = `Nova versão · v${NOVIDADES_VERSAO.versao}`;
+  novidadesTituloEl.textContent = NOVIDADES_VERSAO.titulo;
+  novidadesSubtituloEl.textContent = NOVIDADES_VERSAO.subtitulo;
+
+  novidadesListaEl.innerHTML = NOVIDADES_VERSAO.itens
+    .map((item) => {
+      const svg = ICONES_NOVIDADES[item.icone] || ICONES_NOVIDADES.feriado;
+      return `<li class="whats-new-item">
+        <span class="whats-new-icon">${svg}</span>
+        <div class="whats-new-content">
+          <h4>${escaparHtml(item.titulo)}</h4>
+          <p>${escaparHtml(item.descricao)}</p>
+        </div>
+      </li>`;
+    })
+    .join('');
+}
+
+function abrirModalNovidades() {
+  renderizarConteudoNovidades();
+  if (typeof modalNovidadesEl.showModal === 'function') {
+    if (!modalNovidadesEl.open) {
+      modalNovidadesEl.showModal();
+    }
+  } else {
+    modalNovidadesEl.setAttribute('open', '');
+  }
+}
+
+function fecharModalNovidades() {
+  marcarNovidadesComoVistas(APP_VERSION);
+  if (typeof modalNovidadesEl.close === 'function') {
+    if (modalNovidadesEl.open) {
+      modalNovidadesEl.close();
+    }
+  } else {
+    modalNovidadesEl.removeAttribute('open');
+  }
+}
+
+// ===== EVENT LISTENERS =====
+
+// Delegação de clique no cabeçalho para destacar/remover destaque do grupo
+headerEl.addEventListener('click', (event) => {
+  const botao = event.target.closest('[data-select-group]');
+  if (!botao) return;
+
+  const grupoClicado = botao.dataset.selectGroup;
+  const atual = lerGrupoSelecionado();
+  const proximo = atual === grupoClicado ? null : grupoClicado;
+
+  salvarStorage(STORAGE_GRUPO_KEY, proximo);
+  aplicarGrupoSelecionado(proximo);
+});
+
+btnViewLista.addEventListener('click', () =>
+  aplicarModoVisualizacao('lista', true)
+);
+btnViewCalendario.addEventListener('click', () =>
+  aplicarModoVisualizacao('calendario', true)
+);
+
+btnMesAnterior.addEventListener('click', () => {
+  mesCalendario -= 1;
+  if (mesCalendario < 0) {
+    mesCalendario = 11;
+    anoCalendario -= 1;
+  }
+  renderizarCalendario();
+});
+
+btnMesProximo.addEventListener('click', () => {
+  mesCalendario += 1;
+  if (mesCalendario > 11) {
+    mesCalendario = 0;
+    anoCalendario += 1;
+  }
+  renderizarCalendario();
+});
+
+// Clique em qualquer dia (Lista ou Calendário) abre o modal de anotação
+contentEl.addEventListener('click', (event) => {
+  const linha = event.target.closest('.grid-container[data-date-iso]');
+  if (!linha) return;
+  abrirModalDia(linha.dataset.dateIso);
+});
+
+calGridEl.addEventListener('click', (event) => {
+  const botaoDia = event.target.closest('.cal-day[data-date-iso]');
+  if (!botaoDia) return;
+  abrirModalDia(botaoDia.dataset.dateIso);
+});
+
+inputTextoAnotacaoEl.addEventListener('input', atualizarContadorChars);
+
+formAnotacaoEl.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!dataModalIso) return;
+
+  const tipoMarcado =
+    formAnotacaoEl.querySelector('input[name="tipoAnotacao"]:checked')?.value ||
+    'nota';
+  const texto = inputTextoAnotacaoEl.value;
+  const isoSalvo = dataModalIso;
+
+  anotacoes = definirAnotacao(anotacoes, isoSalvo, tipoMarcado, texto);
+  aplicarMudancaAnotacao(isoSalvo);
+  fecharModalDia();
+});
+
+btnRemoverAnotacao.addEventListener('click', () => {
+  if (!dataModalIso) return;
+  const isoRemovido = dataModalIso;
+  anotacoes = removerAnotacao(anotacoes, isoRemovido);
+  aplicarMudancaAnotacao(isoRemovido);
+  fecharModalDia();
+});
+
+btnFecharModal.addEventListener('click', fecharModalDia);
+btnCancelarModal.addEventListener('click', fecharModalDia);
+
+// Fecha o modal ao clicar fora (no backdrop)
+modalDiaEl.addEventListener('click', (event) => {
+  if (event.target === modalDiaEl) {
+    fecharModalDia();
+  }
+});
+
+inputDataEl.addEventListener('change', (event) => {
+  if (event.target.value) {
+    irParaData(event.target.value);
+  }
+});
+
+btnHoje.addEventListener('click', () => {
+  destacarDataAlvo(null);
+  inputDataEl.value = formatarDataISO(hoje);
+  scrollingDiaAtual('smooth');
+});
+
+btnTema.addEventListener('click', () => {
+  const atual = document.documentElement.dataset.theme;
+  aplicarTema(atual === 'light' ? 'dark' : 'light', true);
+});
+
+btnToggleStatus.addEventListener('click', () => {
+  const visivel = statusCardEl.hidden;
+  aplicarVisibilidadeStatus(visivel, true);
+});
+
+btnNovidades.addEventListener('click', abrirModalNovidades);
+btnFecharNovidades.addEventListener('click', fecharModalNovidades);
+btnEntendiNovidades.addEventListener('click', fecharModalNovidades);
+
+modalNovidadesEl.addEventListener('cancel', () => {
+  marcarNovidadesComoVistas(APP_VERSION);
+});
+
+modalNovidadesEl.addEventListener('click', (event) => {
+  if (event.target === modalNovidadesEl) {
+    fecharModalNovidades();
+  }
+});
+
+// Carregamento incremental ao chegar próximo do fim da página (apenas na visão Lista)
+window.addEventListener(
+  'scroll',
+  () => {
+    if (modoVisualizacao !== 'lista' || carregandoMais || !proximaData) return;
+
+    const distanciaDoFim =
+      document.documentElement.scrollHeight -
+      (window.scrollY + window.innerHeight);
+
+    if (distanciaDoFim <= 150) {
+      carregandoMais = true;
+      renderizarPeriodo(proximaData, DIAS_POR_CARREGAMENTO);
+      requestAnimationFrame(() => {
+        carregandoMais = false;
+      });
+    }
+  },
+  { passive: true }
+);
+
+// Atualiza o destaque do dia e o status quando o app volta ao primeiro plano
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+
+  const agora = new Date();
+  if (!mesmoDia(hoje, agora)) {
+    hoje = agora;
+    dataAlvoIso = null;
+    inputDataEl.value = formatarDataISO(hoje);
+    inicializarAno(hoje.getFullYear(), hoje);
+    if (modoVisualizacao === 'calendario') {
+      anoCalendario = hoje.getFullYear();
+      mesCalendario = hoje.getMonth();
+      renderizarCalendario();
+    }
+  }
+  atualizarStatusCard();
+  scrollingDiaAtual('smooth');
+});
+
+// Inicialização da aplicação
+function iniciar() {
+  hoje = new Date();
+  anoCalendario = hoje.getFullYear();
+  mesCalendario = hoje.getMonth();
+  inputDataEl.value = formatarDataISO(hoje);
+
+  inicializarTema();
+
+  const statusSalvo = lerStorage(STORAGE_STATUS_KEY);
+  aplicarVisibilidadeStatus(statusSalvo !== '0', false);
+
+  aplicarGrupoSelecionado(lerGrupoSelecionado());
+  inicializarAno(hoje.getFullYear(), hoje);
+
+  const viewSalva = lerStorage(STORAGE_VIEW_KEY);
+  if (viewSalva === 'calendario') {
+    aplicarModoVisualizacao('calendario', false);
+  } else {
+    requestAnimationFrame(() => scrollingDiaAtual('auto'));
+  }
+
+  // Mantém o card de plantão atual sincronizado na troca das 07h / 19h
+  setInterval(atualizarStatusCard, 60_000);
+
+  // Exibe a tela de novidades uma única vez após atualização para nova versão
+  if (deveExibirNovidades(lerVersaoVista(), APP_VERSION)) {
+    requestAnimationFrame(() => abrirModalNovidades());
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', iniciar);
+} else {
+  iniciar();
+}
+
+// Registro do Service Worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('./serviceWorker.js')
+      .catch((err) => console.error('Falha ao registrar Service Worker:', err));
+  });
+
+  let atualizando = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (atualizando) return;
+    atualizando = true;
+    window.location.reload();
+  });
+}

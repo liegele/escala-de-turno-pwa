@@ -1,36 +1,44 @@
 {
   "name": "Escala de Turno 4x6 12 horas",
   "short_name": "Escala 12",
-  "start_url": "index.html",
+  "description": "Consulta rápida da escala de turno 4x6 (12h) para os grupos A, B, C, D e E.",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#282828",
   "theme_color": "#282828",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/images/icons/icon-128x128.png",
+      "src": "./images/icons/icon-128x128.png",
       "type": "image/png",
-      "sizes": "128x128"
+      "sizes": "128x128",
+      "purpose": "any"
     },
     {
-      "src": "/images/icons/icon-192x192.png",
+      "src": "./images/icons/icon-192x192.png",
       "type": "image/png",
-      "sizes": "192x192"
+      "sizes": "192x192",
+      "purpose": "any"
     },
     {
-      "src": "/images/icons/icon-256x256.png",
+      "src": "./images/icons/icon-256x256.png",
       "type": "image/png",
-      "sizes": "256x256"
+      "sizes": "256x256",
+      "purpose": "any"
     },
     {
-      "src": "/images/icons/icon-384x384.png",
+      "src": "./images/icons/icon-384x384.png",
       "type": "image/png",
-      "sizes": "384x384"
+      "sizes": "384x384",
+      "purpose": "any"
     },
     {
-      "src": "/images/icons/icon-512x512.png",
+      "src": "./images/icons/icon-512x512.png",
       "type": "image/png",
-      "sizes": "512x512"
+      "sizes": "512x512",
+      "purpose": "any"
     }
   ]
 }
