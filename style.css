@@ -85,6 +85,7 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html {
@@ -423,8 +424,10 @@ body {
   cursor: pointer;
 }
 
-.content .grid-container:hover .date-cell {
-  filter: brightness(1.08);
+@media (hover: hover) {
+  .content .grid-container:hover .date-cell {
+    filter: brightness(1.08);
+  }
 }
 
 .date-cell {
@@ -624,8 +627,10 @@ main[data-selected-group='E'] .grid-cell[data-grupo='E'] {
   transition: transform 0.1s ease, border-color 0.15s ease;
 }
 
-.cal-day:hover {
-  border-color: var(--accent);
+@media (hover: hover) {
+  .cal-day:hover {
+    border-color: var(--accent);
+  }
 }
 
 .cal-day:active {
