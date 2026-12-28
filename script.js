@@ -883,24 +883,27 @@ window.addEventListener(
   { passive: true }
 );
 
-// Atualiza o destaque do dia e o status quando o app volta ao primeiro plano
+// Atualiza o destaque do dia e o status quando o app volta ao primeiro plano,
+// mantendo a posição atual de rolagem do usuário.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
 
   const agora = new Date();
   if (!mesmoDia(hoje, agora)) {
+    const isoAnterior = formatarDataISO(hoje);
+    const isoNovo = formatarDataISO(agora);
     hoje = agora;
-    dataAlvoIso = null;
-    atualizarExibicaoDataInput(hoje);
-    inicializarAno(hoje.getFullYear(), hoje);
+    if (!dataAlvoIso) {
+      atualizarExibicaoDataInput(hoje);
+    }
+    atualizarLinhaLista(isoAnterior);
+    atualizarLinhaLista(isoNovo);
+    observarElementoHoje();
     if (modoVisualizacao === 'calendario') {
-      anoCalendario = hoje.getFullYear();
-      mesCalendario = hoje.getMonth();
       renderizarCalendario();
     }
   }
   atualizarStatusCard();
-  scrollingDiaAtual('smooth');
 });
 
 // Inicialização da aplicação
