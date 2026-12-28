@@ -398,7 +398,7 @@ body {
 .grid-container {
   display: grid;
   grid-template-columns: minmax(0, 2fr) repeat(5, minmax(0, 1fr));
-  grid-template-rows: minmax(52px, auto);
+  grid-template-rows: 52px;
   gap: 4px;
   justify-items: center;
   align-items: stretch;
@@ -428,6 +428,7 @@ body {
 }
 
 .date-cell {
+  position: relative;
   gap: 1px;
 }
 
@@ -441,31 +442,45 @@ body {
   line-height: 1.15;
 }
 
-.holiday-label {
-  color: var(--holiday-color);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.15;
-  margin-top: 2px;
-  max-width: 100%;
-  padding: 0 3px;
-  white-space: normal;
-  overflow-wrap: break-word;
-  word-break: break-word;
+.cell-indicators {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  pointer-events: none;
 }
 
-.note-badge {
-  display: inline-block;
-  margin-top: 3px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 1.25;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.indicator-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: block;
+}
+
+.dot-holiday {
+  background-color: var(--holiday-color);
+}
+
+.dot-tipo-troca {
+  background-color: var(--note-troca);
+}
+
+.dot-tipo-ferias {
+  background-color: var(--note-ferias);
+}
+
+.dot-tipo-abono {
+  background-color: var(--note-abono);
+}
+
+.dot-tipo-extra {
+  background-color: var(--note-extra);
+}
+
+.dot-tipo-nota {
+  background-color: var(--note-nota);
 }
 
 .note-tipo-troca {
@@ -592,7 +607,7 @@ main[data-selected-group='E'] .grid-cell[data-grupo='E'] {
 
 .cal-day {
   min-width: 0;
-  min-height: 68px;
+  height: 68px;
   padding: 4px 2px;
   border-radius: 6px;
   border: 1px solid var(--border-subtle);

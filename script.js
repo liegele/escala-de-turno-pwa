@@ -248,22 +248,38 @@ function criarHtmlLinha(data) {
   if (feriado) classesLinha.push('is-holiday');
   if (ehAlvo) classesLinha.push('is-target');
 
-  const htmlFeriado = feriado
-    ? `<div class="holiday-label" title="${escaparHtml(feriado)}">${escaparHtml(
-        feriado
-      )}</div>`
-    : '';
+  const indicadores = [];
+  const partesTitle = [dataFormatada, diaSemana];
 
-  const htmlAnotacao = criarBadgeAnotacaoHtml(anotacao, 'note-badge');
+  if (feriado) {
+    indicadores.push(
+      '<span class="indicator-dot dot-holiday" aria-hidden="true"></span>'
+    );
+    partesTitle.push(feriado);
+  }
+
+  if (anotacao) {
+    const rotulo = rotuloAnotacao(anotacao);
+    indicadores.push(
+      `<span class="indicator-dot dot-tipo-${anotacao.tipo}" aria-hidden="true"></span>`
+    );
+    partesTitle.push(anotacao.texto ? `${rotulo}: ${anotacao.texto}` : rotulo);
+  }
+
+  const htmlIndicadores =
+    indicadores.length > 0
+      ? `<div class="cell-indicators">${indicadores.join('')}</div>`
+      : '';
 
   return `<div class="${classesLinha.join(' ')}" data-date-iso="${dataIso}"${
     ehHoje ? ' id="hoje"' : ''
   }>
-    <div class="${classeCelula} date-cell">
+    <div class="${classeCelula} date-cell" title="${escaparHtml(
+    partesTitle.join(' · ')
+  )}">
+      ${htmlIndicadores}
       <div class="date-value">${dataFormatada}</div>
       <div class="dayweek">${diaSemana}</div>
-      ${htmlFeriado}
-      ${htmlAnotacao}
     </div>
     ${celulasGrupos}
   </div>`;
