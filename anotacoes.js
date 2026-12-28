@@ -98,6 +98,32 @@ export function rotuloAnotacao(anotacao) {
   return TIPOS_ANOTACAO[anotacao.tipo]?.label || 'Nota';
 }
 
+/**
+ * Lista anotações ordenadas cronologicamente. Se `dataMinIso` for informado,
+ * prioriza anotações a partir dessa data (e se não houver futuras, retorna as mais recentes).
+ */
+export function listarAnotacoesOrdenadas(mapa, dataMinIso = null, limite = 6) {
+  const todas = Object.entries(mapa || {})
+    .filter(([iso, val]) => ISO_REGEX.test(iso) && val)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([iso, val]) => ({
+      iso,
+      tipo: val.tipo,
+      texto: val.texto || '',
+    }));
+
+  if (!dataMinIso) {
+    return todas.slice(0, limite);
+  }
+
+  const futuras = todas.filter((item) => item.iso >= dataMinIso);
+  if (futuras.length > 0) {
+    return futuras.slice(0, limite);
+  }
+
+  return todas.slice(-limite).reverse();
+}
+
 export function escaparHtml(texto) {
   return String(texto)
     .replace(/&/g, '&amp;')

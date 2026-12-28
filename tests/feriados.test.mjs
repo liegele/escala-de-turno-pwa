@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularPascoa, obterFeriado } from '../feriados.js';
+import {
+  calcularPascoa,
+  obterFeriado,
+  obterProximosFeriados,
+} from '../feriados.js';
 import { formatarDataISO } from '../escala.js';
 
 test('calcula corretamente o Domingo de Páscoa de 2024 a 2028', () => {
@@ -35,4 +39,15 @@ test('Consciência Negra passa a ser feriado nacional a partir de 2024', () => {
 
 test('Carnaval cai corretamente em 29/02 no ano bissexto de 2028', () => {
   assert.equal(obterFeriado(new Date(2028, 1, 29)), 'Carnaval');
+});
+
+test('obterProximosFeriados cruza corretamente a virada de ano', () => {
+  const proximos = obterProximosFeriados(new Date(2026, 11, 28), 3);
+  assert.equal(proximos.length, 3);
+  assert.equal(proximos[0].iso, '2027-01-01');
+  assert.equal(proximos[0].nome, 'Confraternização Universal');
+  assert.equal(proximos[1].iso, '2027-02-09');
+  assert.equal(proximos[1].nome, 'Carnaval');
+  assert.equal(proximos[2].iso, '2027-03-26');
+  assert.equal(proximos[2].nome, 'Sexta-Feira Santa');
 });

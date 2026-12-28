@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dev-escala-site-v0.4.5';
+const CACHE_NAME = 'dev-escala-site-v0.4.9';
 const ASSETS = [
   './',
   './index.html',
@@ -18,7 +18,10 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-      await cache.addAll(ASSETS);
+      const requests = ASSETS.map(
+        (asset) => new Request(asset, { cache: 'reload' })
+      );
+      await cache.addAll(requests);
       await self.skipWaiting();
     })()
   );
@@ -45,12 +48,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first com fallback para cache: garante atualizações imediatas quando online
-  // e funcionamento completo offline.
+  // Network-first com revalidação HTTP ('no-cache') e fallback para cache offline:
+  // evita servir módulos ES de versões misturadas do cache HTTP de disco.
   event.respondWith(
     (async () => {
       try {
-        const networkResponse = await fetch(request);
+        const networkResponse = await fetch(request, { cache: 'no-cache' });
         if (networkResponse && networkResponse.ok) {
           const cache = await caches.open(CACHE_NAME);
           cache.put(request, networkResponse.clone());

@@ -65,10 +65,13 @@
     <meta name="theme-color" content="#282828" id="metaThemeColor" />
   </head>
   <body>
-    <main>
-      <div class="top-chrome" id="topChrome">
-        <div class="toolbar">
-          <div class="date-pill" title="Ir para uma data específica">
+    <div class="app-shell">
+      <main class="main-column">
+        <div class="top-chrome" id="topChrome">
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <span class="brand-title">Escala 4×6</span>
+              <div class="date-pill" title="Ir para uma data específica">
             <svg
               class="date-pill-icon"
               viewBox="0 0 24 24"
@@ -87,13 +90,14 @@
               <line x1="3" y1="10" x2="21" y2="10"></line>
             </svg>
             <span id="dateDisplay" class="date-pill-text"></span>
-            <input
-              type="date"
-              id="inputData"
-              class="date-input-overlay"
-              aria-label="Ir para uma data específica"
-            />
-          </div>
+              <input
+                type="date"
+                id="inputData"
+                class="date-input-overlay"
+                aria-label="Ir para uma data específica"
+              />
+            </div>
+            </div>
 
           <div
             class="view-switcher"
@@ -346,21 +350,50 @@
           </span>
         </div>
         <p class="cal-tip">
-          Toque em qualquer dia (na Lista ou no Mês) para anotar troca, férias
-          ou lembrete.
+          Deslize para os lados para mudar de mês • Toque em um dia para anotar.
         </p>
       </section>
-    </main>
 
-    <button
-      type="button"
-      id="btnHoje"
-      class="btn-hoje"
-      aria-label="Ir para o dia de hoje"
-      hidden
-    >
-      Hoje
-    </button>
+      <button
+        type="button"
+        id="btnHoje"
+        class="btn-hoje"
+        aria-label="Ir para o dia de hoje"
+        hidden
+      >
+        Hoje
+      </button>
+      </main>
+
+      <aside class="desktop-sidebar" aria-label="Painel de resumo">
+        <section class="side-card" aria-label="Plantão em andamento">
+          <h2 class="side-card-title">
+            <span class="live-dot" aria-hidden="true"></span>
+            Plantão agora
+          </h2>
+          <div id="sidePlantaoAgora" class="side-plantao"></div>
+          <div id="sideGrupoStatus" class="side-grupo-box"></div>
+        </section>
+
+        <section class="side-card" aria-label="Próximos feriados nacionais">
+          <h2 class="side-card-title">Próximos feriados</h2>
+          <ul id="sideFeriadosLista" class="side-list"></ul>
+        </section>
+
+        <section
+          class="side-card side-card-notes"
+          aria-label="Suas anotações e trocas"
+        >
+          <h2 class="side-card-title">Suas anotações</h2>
+          <ul id="sideAnotacoesLista" class="side-list"></ul>
+        </section>
+
+        <div class="side-shortcuts" aria-label="Atalhos de teclado">
+          <span><kbd>←</kbd> <kbd>→</kbd> mudar mês</span>
+          <span><kbd>H</kbd> ir para hoje</span>
+        </div>
+      </aside>
+    </div>
 
     <dialog id="modalDia" class="day-modal" aria-labelledby="modalTitulo">
       <div class="modal-header">

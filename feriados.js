@@ -66,3 +66,31 @@ export function obterFeriado(data) {
   const mapa = obterFeriadosDoAno(data.getFullYear());
   return mapa.get(formatarDataISO(data)) || null;
 }
+
+/**
+ * Retorna os próximos `quantidade` feriados nacionais a partir de `dataReferencia` (inclusive),
+ * cruzando automaticamente a virada de ano quando necessário.
+ */
+export function obterProximosFeriados(dataReferencia, quantidade = 5) {
+  const isoRef = formatarDataISO(dataReferencia);
+  const anoInicial = dataReferencia.getFullYear();
+  const resultado = [];
+
+  for (let ano = anoInicial; ano <= anoInicial + 2 && resultado.length < quantidade; ano++) {
+    const mapa = obterFeriadosDoAno(ano);
+    const ordenados = [...mapa.entries()].sort(([a], [b]) => a.localeCompare(b));
+    for (const [iso, nome] of ordenados) {
+      if (iso >= isoRef) {
+        const [y, m, d] = iso.split('-').map(Number);
+        resultado.push({
+          iso,
+          nome,
+          data: new Date(y, m - 1, d),
+        });
+        if (resultado.length >= quantidade) break;
+      }
+    }
+  }
+
+  return resultado;
+}

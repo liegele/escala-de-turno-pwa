@@ -2,8 +2,10 @@ import {
   GRUPOS,
   DIAS_SEMANA,
   MESES_PT,
+  turnoDoDia,
   calcularTurnosDoDia,
   formatarDataBR,
+  formatarDataCurtaBR,
   formatarDataISO,
   parseDataISO,
   mesmoDia,
@@ -15,13 +17,14 @@ import {
   gerarGradeMensal,
   resumirMesGrupo,
 } from './escala.js';
-import { obterFeriado } from './feriados.js';
+import { obterFeriado, obterProximosFeriados } from './feriados.js';
 import {
   carregarAnotacoes,
   persistirAnotacoes,
   definirAnotacao,
   removerAnotacao,
   rotuloAnotacao,
+  listarAnotacoesOrdenadas,
   escaparHtml,
 } from './anotacoes.js';
 import {
@@ -87,6 +90,13 @@ const novidadesSubtituloEl = document.getElementById('novidadesSubtitulo');
 const novidadesListaEl = document.getElementById('novidadesLista');
 const btnFecharNovidades = document.getElementById('btnFecharNovidades');
 const btnEntendiNovidades = document.getElementById('btnEntendiNovidades');
+
+// Elementos do painel lateral (desktop >= 1080px)
+const desktopSidebarEl = document.querySelector('.desktop-sidebar');
+const sidePlantaoAgoraEl = document.getElementById('sidePlantaoAgora');
+const sideGrupoStatusEl = document.getElementById('sideGrupoStatus');
+const sideFeriadosListaEl = document.getElementById('sideFeriadosLista');
+const sideAnotacoesListaEl = document.getElementById('sideAnotacoesLista');
 
 let hoje = new Date();
 let proximaData = null;
@@ -201,6 +211,75 @@ function aplicarVisibilidadeStatus(visivel, persistir = false) {
   }
 }
 
+function atualizarPainelFeriados(agora, grupoSelecionado) {
+  if (!sideFeriadosListaEl) return;
+
+  const proximos = obterProximosFeriados(agora, 4);
+  sideFeriadosListaEl.innerHTML = proximos
+    .map(({ iso, nome, data }) => {
+      const dataCurta = `${formatarDataCurtaBR(data)} · ${
+        DIAS_SEMANA[data.getDay()]
+      }`;
+      let badgeHtml = '';
+      if (grupoSelecionado) {
+        const turno = turnoDoDia(data, grupoSelecionado);
+        const classeShift =
+          turno === '7'
+            ? 'cal-shift-7'
+            : turno === '19'
+              ? 'cal-shift-19'
+              : 'cal-shift-f';
+        const textoShift = turno === 'F' ? 'Folga' : `${turno}h`;
+        badgeHtml = `<span class="side-shift-badge ${classeShift}">${textoShift}</span>`;
+      }
+      return `<li>
+        <button type="button" class="side-list-btn" data-jump-iso="${iso}" title="Ir para ${formatarDataBR(
+        data
+      )}">
+          <span class="side-item-main">
+            <span class="side-item-title">${escaparHtml(nome)}</span>
+            <span class="side-item-sub">${dataCurta}</span>
+          </span>
+          ${badgeHtml}
+        </button>
+      </li>`;
+    })
+    .join('');
+}
+
+function atualizarPainelAnotacoes() {
+  if (!sideAnotacoesListaEl) return;
+
+  const lista = listarAnotacoesOrdenadas(anotacoes, formatarDataISO(hoje), 6);
+  if (lista.length === 0) {
+    sideAnotacoesListaEl.innerHTML =
+      '<li class="side-empty">Nenhuma marcação salva. Clique em qualquer dia para registrar trocas, férias ou lembretes.</li>';
+    return;
+  }
+
+  sideAnotacoesListaEl.innerHTML = lista
+    .map((item) => {
+      const data = parseDataISO(item.iso);
+      const dataTexto = data ? formatarDataBR(data) : item.iso;
+      const rotulo = rotuloAnotacao(item);
+      const sub = item.texto
+        ? escaparHtml(item.texto)
+        : data
+          ? DIAS_SEMANA[data.getDay()]
+          : '';
+      return `<li>
+        <button type="button" class="side-list-btn" data-jump-iso="${item.iso}" title="Ir para ${dataTexto}">
+          <span class="side-item-main">
+            <span class="side-item-title">${dataTexto}</span>
+            <span class="side-item-sub">${sub}</span>
+          </span>
+          <span class="side-note-tag note-tipo-${item.tipo}">${rotulo}</span>
+        </button>
+      </li>`;
+    })
+    .join('');
+}
+
 function atualizarStatusCard() {
   const agora = new Date();
   const plantao = obterPlantaoAgora(agora);
@@ -215,6 +294,29 @@ function atualizarStatusCard() {
     statusGrupoSelecionadoEl.textContent =
       'Toque em um grupo (A–E) abaixo para acompanhar seu ciclo.';
   }
+
+  if (sidePlantaoAgoraEl && sideGrupoStatusEl) {
+    sidePlantaoAgoraEl.innerHTML = `
+      <div class="side-plantao-row">
+        <span>Turno atual (${plantao.faixaAtual})</span>
+        <strong>Grupo ${plantao.grupoAtual}</strong>
+      </div>
+      <div class="side-plantao-row">
+        <span>Próximo (${plantao.proximoHorario})</span>
+        <strong>Grupo ${plantao.proximoGrupo}</strong>
+      </div>
+    `;
+
+    if (grupoSelecionado) {
+      const status = obterStatusGrupo(agora, grupoSelecionado);
+      sideGrupoStatusEl.innerHTML = `<strong>Grupo ${grupoSelecionado}</strong><br>${status.resumo}`;
+    } else {
+      sideGrupoStatusEl.textContent =
+        'Selecione um grupo (A–E) no topo para ver seu ciclo e seus feriados.';
+    }
+  }
+
+  atualizarPainelFeriados(agora, grupoSelecionado);
 }
 
 function criarBadgeAnotacaoHtml(anotacao, classeBase) {
@@ -312,6 +414,11 @@ function renderizarPeriodo(dataInicio, quantidadeDias) {
   proximaData = adicionarDias(dataInicio, quantidadeDias);
 }
 
+function usaScrollInterno() {
+  const overflowY = window.getComputedStyle(contentEl).overflowY;
+  return overflowY === 'auto' || overflowY === 'scroll';
+}
+
 function observarElementoHoje() {
   if (observerHoje) {
     observerHoje.disconnect();
@@ -336,9 +443,11 @@ function observarElementoHoje() {
     return;
   }
 
-  const alturaTopo = topChromeEl
-    ? Math.ceil(topChromeEl.getBoundingClientRect().height)
-    : 0;
+  const interno = usaScrollInterno();
+  const alturaTopo =
+    !interno && topChromeEl
+      ? Math.ceil(topChromeEl.getBoundingClientRect().height)
+      : 0;
 
   observerHoje = new IntersectionObserver(
     (entries) => {
@@ -347,8 +456,9 @@ function observarElementoHoje() {
       }
     },
     {
+      root: interno ? contentEl : null,
       threshold: 0.1,
-      rootMargin: `-${alturaTopo}px 0px 0px 0px`,
+      rootMargin: interno ? '0px' : `-${alturaTopo}px 0px 0px 0px`,
     }
   );
 
@@ -357,6 +467,18 @@ function observarElementoHoje() {
 
 function rolarParaElemento(elemento, behavior = 'smooth') {
   if (!elemento) return;
+
+  if (usaScrollInterno()) {
+    const containerRect = contentEl.getBoundingClientRect();
+    const elRect = elemento.getBoundingClientRect();
+    const topoRelativo = elRect.top - containerRect.top + contentEl.scrollTop;
+    const destino = Math.max(
+      0,
+      Math.round(topoRelativo - (contentEl.clientHeight / 2 - elRect.height / 2))
+    );
+    contentEl.scrollTo({ top: destino, left: 0, behavior });
+    return;
+  }
 
   const alturaTopo = topChromeEl
     ? topChromeEl.getBoundingClientRect().height
@@ -531,6 +653,12 @@ function renderizarCalendario() {
         ? `<span class="cal-holiday-dot" title="${escaparHtml(feriado)}"></span>`
         : '';
 
+      const htmlNomeFeriado = feriado
+        ? `<span class="cal-holiday-name" title="${escaparHtml(
+            feriado
+          )}">${escaparHtml(feriado)}</span>`
+        : '';
+
       const htmlNota = criarBadgeAnotacaoHtml(anotacao, 'cal-note-chip');
 
       const partesTitle = [formatarDataBR(data), DIAS_SEMANA[data.getDay()]];
@@ -553,6 +681,7 @@ function renderizarCalendario() {
           ${htmlDotFeriado}
         </span>
         ${htmlTurno}
+        ${htmlNomeFeriado}
         ${htmlNota}
       </button>`;
     })
@@ -659,6 +788,7 @@ function fecharModalDia() {
 function aplicarMudancaAnotacao(dataIso) {
   persistirAnotacoes(anotacoes);
   atualizarLinhaLista(dataIso);
+  atualizarPainelAnotacoes();
   if (modoVisualizacao === 'calendario') {
     renderizarCalendario();
   }
@@ -744,23 +874,90 @@ btnViewCalendario.addEventListener('click', () =>
   aplicarModoVisualizacao('calendario', true)
 );
 
-btnMesAnterior.addEventListener('click', () => {
-  mesCalendario -= 1;
+let ultimoSwipeEm = 0;
+
+function mudarMesCalendario(delta, direcaoAnimacao) {
+  mesCalendario += delta;
   if (mesCalendario < 0) {
     mesCalendario = 11;
     anoCalendario -= 1;
-  }
-  renderizarCalendario();
-});
-
-btnMesProximo.addEventListener('click', () => {
-  mesCalendario += 1;
-  if (mesCalendario > 11) {
+  } else if (mesCalendario > 11) {
     mesCalendario = 0;
     anoCalendario += 1;
   }
   renderizarCalendario();
+
+  if (direcaoAnimacao) {
+    calGridEl.classList.remove('cal-slide-next', 'cal-slide-prev');
+    // Força reflow para reiniciar a animação em swipes/cliques rápidos seguidos
+    void calGridEl.offsetWidth;
+    calGridEl.classList.add(
+      direcaoAnimacao === 'next' ? 'cal-slide-next' : 'cal-slide-prev'
+    );
+  }
+}
+
+btnMesAnterior.addEventListener('click', () => {
+  mudarMesCalendario(-1, 'prev');
 });
+
+btnMesProximo.addEventListener('click', () => {
+  mudarMesCalendario(1, 'next');
+});
+
+// Gesto de swipe horizontal para alternar meses com o dedo no modo Mês
+let touchInicioX = null;
+let touchInicioY = null;
+let touchInicioTempo = 0;
+
+calendarioSectionEl.addEventListener(
+  'touchstart',
+  (event) => {
+    if (event.touches.length !== 1) {
+      touchInicioX = null;
+      return;
+    }
+    const toque = event.touches[0];
+    touchInicioX = toque.clientX;
+    touchInicioY = toque.clientY;
+    touchInicioTempo = Date.now();
+  },
+  { passive: true }
+);
+
+calendarioSectionEl.addEventListener(
+  'touchend',
+  (event) => {
+    if (touchInicioX === null || event.changedTouches.length === 0) return;
+
+    const toque = event.changedTouches[0];
+    const dx = toque.clientX - touchInicioX;
+    const dy = toque.clientY - touchInicioY;
+    const dt = Date.now() - touchInicioTempo;
+
+    touchInicioX = null;
+    touchInicioY = null;
+
+    if (dt <= 600 && Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      ultimoSwipeEm = Date.now();
+      if (dx < 0) {
+        mudarMesCalendario(1, 'next');
+      } else {
+        mudarMesCalendario(-1, 'prev');
+      }
+    }
+  },
+  { passive: true }
+);
+
+calendarioSectionEl.addEventListener(
+  'touchcancel',
+  () => {
+    touchInicioX = null;
+    touchInicioY = null;
+  },
+  { passive: true }
+);
 
 // Clique em qualquer dia (Lista ou Calendário) abre o modal de anotação
 contentEl.addEventListener('click', (event) => {
@@ -770,6 +967,7 @@ contentEl.addEventListener('click', (event) => {
 });
 
 calGridEl.addEventListener('click', (event) => {
+  if (Date.now() - ultimoSwipeEm < 250) return;
   const botaoDia = event.target.closest('.cal-day[data-date-iso]');
   if (!botaoDia) return;
   abrirModalDia(botaoDia.dataset.dateIso);
@@ -862,23 +1060,78 @@ modalNovidadesEl.addEventListener('click', (event) => {
   }
 });
 
-// Carregamento incremental ao chegar próximo do fim da página (apenas na visão Lista)
-window.addEventListener(
-  'scroll',
-  () => {
-    if (modoVisualizacao !== 'lista' || carregandoMais || !proximaData) return;
+// Cliques nos itens do painel lateral (próximos feriados / anotações)
+if (desktopSidebarEl) {
+  desktopSidebarEl.addEventListener('click', (event) => {
+    const botao = event.target.closest('[data-jump-iso]');
+    if (!botao) return;
+    irParaData(botao.dataset.jumpIso);
+  });
+}
 
-    const distanciaDoFim =
-      document.documentElement.scrollHeight -
+// Atalhos de teclado no desktop (←/→ para mudar mês, H para ir para hoje)
+document.addEventListener('keydown', (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (modalDiaEl.open || modalNovidadesEl.open) return;
+
+  const tag = event.target?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+  if (modoVisualizacao === 'calendario') {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      mudarMesCalendario(-1, 'prev');
+      return;
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      mudarMesCalendario(1, 'next');
+      return;
+    }
+  }
+
+  if (event.key === 'h' || event.key === 'H') {
+    destacarDataAlvo(null);
+    atualizarExibicaoDataInput(hoje);
+    scrollingDiaAtual('smooth');
+  }
+});
+
+// Carregamento incremental ao chegar próximo do fim da página ou do container interno (apenas na visão Lista)
+function verificarCarregamentoIncremental() {
+  if (modoVisualizacao !== 'lista' || carregandoMais || !proximaData) return;
+
+  const distanciaDoFim = usaScrollInterno()
+    ? contentEl.scrollHeight - (contentEl.scrollTop + contentEl.clientHeight)
+    : document.documentElement.scrollHeight -
       (window.scrollY + window.innerHeight);
 
-    if (distanciaDoFim <= 150) {
-      carregandoMais = true;
-      renderizarPeriodo(proximaData, DIAS_POR_CARREGAMENTO);
-      requestAnimationFrame(() => {
-        carregandoMais = false;
-      });
-    }
+  if (distanciaDoFim <= 150) {
+    carregandoMais = true;
+    renderizarPeriodo(proximaData, DIAS_POR_CARREGAMENTO);
+    requestAnimationFrame(() => {
+      carregandoMais = false;
+    });
+  }
+}
+
+window.addEventListener('scroll', verificarCarregamentoIncremental, {
+  passive: true,
+});
+contentEl.addEventListener('scroll', verificarCarregamentoIncremental, {
+  passive: true,
+});
+
+// Atualiza observador caso a janela cruze o breakpoint mobile/desktop
+let resizeFrame = null;
+window.addEventListener(
+  'resize',
+  () => {
+    if (resizeFrame) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = null;
+      observarElementoHoje();
+    });
   },
   { passive: true }
 );
@@ -899,6 +1152,7 @@ document.addEventListener('visibilitychange', () => {
     atualizarLinhaLista(isoAnterior);
     atualizarLinhaLista(isoNovo);
     observarElementoHoje();
+    atualizarPainelAnotacoes();
     if (modoVisualizacao === 'calendario') {
       renderizarCalendario();
     }
@@ -923,6 +1177,7 @@ function iniciar() {
   aplicarVisibilidadeStatus(statusSalvo !== '0', false);
 
   aplicarGrupoSelecionado(lerGrupoSelecionado());
+  atualizarPainelAnotacoes();
   inicializarAno(hoje.getFullYear(), hoje);
 
   const viewSalva = lerStorage(STORAGE_VIEW_KEY);

@@ -6,6 +6,7 @@ import {
   definirAnotacao,
   removerAnotacao,
   rotuloAnotacao,
+  listarAnotacoesOrdenadas,
   escaparHtml,
   TAMANHO_MAX_TEXTO,
 } from '../anotacoes.js';
@@ -59,5 +60,25 @@ test('escaparHtml previne injeção de HTML em notas livres', () => {
   assert.equal(
     escaparHtml('<script>"alert(\'x\') &"</script>'),
     '&lt;script&gt;&quot;alert(&#39;x&#39;) &amp;&quot;&lt;/script&gt;'
+  );
+});
+
+test('listarAnotacoesOrdenadas ordena por data e prioriza futuras', () => {
+  const mapa = {
+    '2026-12-30': { tipo: 'troca', texto: 'Com João' },
+    '2026-12-20': { tipo: 'nota', texto: 'Passada' },
+    '2027-01-05': { tipo: 'ferias', texto: '' },
+  };
+  const futuras = listarAnotacoesOrdenadas(mapa, '2026-12-28', 5);
+  assert.deepEqual(
+    futuras.map((x) => x.iso),
+    ['2026-12-30', '2027-01-05']
+  );
+
+  // Sem futuras, retorna as mais recentes
+  const recentes = listarAnotacoesOrdenadas(mapa, '2028-01-01', 2);
+  assert.deepEqual(
+    recentes.map((x) => x.iso),
+    ['2027-01-05', '2026-12-30']
   );
 });
