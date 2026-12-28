@@ -444,10 +444,10 @@ body {
 
 .cell-indicators {
   position: absolute;
-  top: 5px;
+  bottom: 5px;
   right: 5px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 3px;
   pointer-events: none;
 }
